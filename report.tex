@@ -1,0 +1,41 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=21mm]{geometry}
+\usepackage{graphicx,xcolor,amsmath}
+\definecolor{ink}{HTML}{173B56}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\begin{document}
+{\sffamily\color{ink}\small QUANTUM MACHINE LEARNING \hfill MAKE MOONS / 01}\par
+{\sffamily\bfseries\color{ink}\LARGE Training a two-qubit kernel on Make Moons}\par
+Optimizing validation hinge loss reduced test errors from 99 to 40. Optimizing
+alignment instead increased errors to 131. What changes when the same circuit
+learns from two different objectives?
+
+{\sffamily\bfseries\large\color{ink}Feature map and training}\par
+For a point $x=(u,v)$, start in $|00\rangle$, rotate qubits 0 and 1 by
+$R_y(2au)$ and $R_y(2bv)$, then multiply the $|11\rangle$ amplitude by
+$e^{ipuv}$. With $\theta=(a,b,p)$, the resulting state defines a fidelity kernel
+\[
+ K_\theta(x,z)=|\langle\psi_\theta(x)\mid\psi_\theta(z)\rangle|^2.
+\]
+Starting at $(1,1,1)$, L-BFGS-B maximizes the normalized Frobenius inner
+product between the centered kernel and the signed label outer product.
+Powell instead minimizes mean four-fold validation hinge loss
+$\max(0,1-y f(x))$ for $y\in\{-1,1\}$. This penalizes predictions inside
+the margin as well as errors. Both fits constrain $a,b$ to $[0.1,3]$ and
+$p$ to $[-4,4]$.
+
+{\sffamily\bfseries\large\color{ink}Held-out predictions}\par
+All SVMs use $C=1$. Training uses 300 points (seed 17) with stratified folds
+(seed 7) for hinge tuning. Testing uses 1,000 independent points (seed 99).
+Both samples use Gaussian noise with standard deviation 0.2.
+
+\centerline{\includegraphics[width=.89\linewidth]{boundaries.png}}
+{\small Dots show true classes, shading shows predictions and rings mark errors.
+The black curves trace the decision boundaries.}\par
+\textbf{Limits.} The hinge model classified 960 points correctly versus 957 for
+default RBF. One run with an untuned baseline cannot establish an advantage.
+The simulation uses exact amplitudes. Hardware noise and sampling costs
+remain untested.
+\end{document}
