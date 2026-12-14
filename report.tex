@@ -1,41 +1,278 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=21mm]{geometry}
-\usepackage{graphicx,xcolor,amsmath}
-\definecolor{ink}{HTML}{173B56}
-\pagestyle{empty}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,xcolor}
+\definecolor{ink}{HTML}{153B58}
+\definecolor{sea}{HTML}{00746E}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
+\newcommand{\head}[2]{{\sffamily\small\color{sea}\bfseries QUANTUM MACHINE LEARNING\hfill #1 / 06}\par
+{\color{ink}\hrule}\vspace{12pt}{\sffamily\bfseries\color{ink}\LARGE #2}\par}
+\newcommand{\sub}[1]{\par\medskip{\large\sffamily\bfseries\color{sea}#1}\par\nobreak}
+\newcommand{\ket}[1]{\lvert #1\rangle}
+\newcommand{\R}{\mathbb R}
+\pagestyle{empty}
 \begin{document}
-{\sffamily\color{ink}\small QUANTUM MACHINE LEARNING \hfill MAKE MOONS / 01}\par
-{\sffamily\bfseries\color{ink}\LARGE Training a two-qubit kernel on Make Moons}\par
-Optimizing validation hinge loss reduced test errors from 99 to 40. Optimizing
-alignment instead increased errors to 131. What changes when the same circuit
-learns from two different objectives?
+\head{01}{Trainable quantum kernels on Make Moons}
+What should a quantum circuit learn to make a good classifier? We compare two
+answers. The first rewards similarities that agree with the labels. The second
+rewards an SVM that classifies held-out training points with a large margin.
 
-{\sffamily\bfseries\large\color{ink}Feature map and training}\par
-For a point $x=(u,v)$, start in $|00\rangle$, rotate qubits 0 and 1 by
-$R_y(2au)$ and $R_y(2bv)$, then multiply the $|11\rangle$ amplitude by
-$e^{ipuv}$. With $\theta=(a,b,p)$, the resulting state defines a fidelity kernel
+\sub{The classification problem}
+Each observation has coordinates $x=(u,v)\in\R^2$ and a class $y\in\{0,1\}$.
+For an even sample size $n$, take $n/2$ equally spaced angles $t$ from $0$
+to $\pi$, including both endpoints. The two arcs in \texttt{make\_moons} are
 \[
- K_\theta(x,z)=|\langle\psi_\theta(x)\mid\psi_\theta(z)\rangle|^2.
+ x_0(t)=(\cos t,\sin t),\qquad
+ x_1(t)=(1-\cos t,\tfrac12-\sin t).
 \]
-Starting at $(1,1,1)$, L-BFGS-B maximizes the normalized Frobenius inner
-product between the centered kernel and the signed label outer product.
-Powell instead minimizes mean four-fold validation hinge loss
-$\max(0,1-y f(x))$ for $y\in\{-1,1\}$. This penalizes predictions inside
-the margin as well as errors. Both fits constrain $a,b$ to $[0.1,3]$ and
-$p$ to $[-4,4]$.
+Each point receives independent noise $\epsilon\sim\mathcal N(0,0.2^2 I_2)$.
+The arcs interlock, so a single straight line cannot separate the full clean
+arcs. A kernel lets a linear classifier in a feature space draw a curved
+boundary in the original plane.
 
-{\sffamily\bfseries\large\color{ink}Held-out predictions}\par
-All SVMs use $C=1$. Training uses 300 points (seed 17) with stratified folds
-(seed 7) for hinge tuning. Testing uses 1,000 independent points (seed 99).
-Both samples use Gaussian noise with standard deviation 0.2.
+\sub{From coordinates to a prediction}
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Python function & Mathematical operation\\ \hline
+\texttt{states} & Encode $x$ as a normalized vector $\psi_\theta(x)\in\mathbb C^4$.\\
+\texttt{kernel} & Compute the squared overlap of two vectors.\\
+\texttt{train} & Choose three circuit parameters $\theta=(a,b,p)$.\\
+\texttt{run} & Fit each SVM and evaluate its predictions.\\ \hline
+\end{tabular}
+\end{center}
+The circuit changes how points resemble each other. The SVM then learns how
+to combine these similarities. We simulate the circuit exactly with NumPy
+and use scikit-learn for the classical optimization of the SVM.
 
-\centerline{\includegraphics[width=.89\linewidth]{boundaries.png}}
-{\small Dots show true classes, shading shows predictions and rings mark errors.
-The black curves trace the decision boundaries.}\par
-\textbf{Limits.} The hinge model classified 960 points correctly versus 957 for
-default RBF. One run with an untuned baseline cannot establish an advantage.
-The simulation uses exact amplitudes. Hardware noise and sampling costs
-remain untested.
+\sub{Experimental design}
+We use 300 balanced training points (seed 17) and an independently generated
+test sample of 1,000 points (seed 99). The hinge objective uses four shuffled,
+stratified folds within the training sample (seed 7). All models use the raw
+coordinates and the same regularization parameter $C=1$.
+
+\textbf{Main result.} Hinge tuning reduced errors from 99 to 40 relative to
+the fixed circuit. Alignment tuning increased errors to 131. The default
+Gaussian kernel made 43 errors. Pages 2--5 derive the models and training
+criteria. Page 6 compares their predictions.
+
+\newpage
+\head{02}{How two coordinates become four amplitudes}
+\sub{Step 1. Rotate each qubit}
+Start with $\ket{00}$ in the basis $(\ket{00},\ket{01},\ket{10},\ket{11})$,
+where the rightmost bit is qubit 0. A rotation around the $y$ axis is
+\[
+ R_y(\alpha)=
+ \begin{pmatrix}\cos(\alpha/2)&-\sin(\alpha/2)\\
+ \sin(\alpha/2)&\cos(\alpha/2)\end{pmatrix},
+ \qquad R_y(2au)\ket0=\cos(au)\ket0+\sin(au)\ket1 .
+\]
+The factor of two cancels the half-angle. Write $c_u=\cos(au)$,
+$s_u=\sin(au)$, $c_v=\cos(bv)$ and $s_v=\sin(bv)$. The tensor product
+multiplies the amplitudes from each qubit:
+\[
+ [R_y(2bv)\otimes R_y(2au)]\ket{00}
+ =(c_v\ket0+s_v\ket1)\otimes(c_u\ket0+s_u\ket1)
+ =\begin{pmatrix}c_uc_v\\s_uc_v\\c_us_v\\s_us_v\end{pmatrix}.
+\]
+\sub{Step 2. Couple the coordinates}
+Set $\phi_x=puv$. The controlled phase gate changes only the last amplitude:
+\[
+ D(\phi_x)=\operatorname{diag}(1,1,1,e^{i\phi_x}),\qquad
+ \psi_\theta(x)=
+ \begin{pmatrix}c_uc_v\\s_uc_v\\c_us_v\\e^{i\phi_x}s_us_v\end{pmatrix}.
+\]
+The phase has unit magnitude. Hence
+$\|\psi_\theta(x)\|^2=(c_u^2+s_u^2)(c_v^2+s_v^2)=1$.
+The phase leaves the four basis probabilities unchanged, yet it can alter
+the overlap with another state through interference.
+
+\sub{When does the gate entangle the qubits?}
+A pure two-qubit state factors into two single-qubit states exactly when its
+$2\times2$ amplitude matrix has rank one. Here the determinant is
+\[
+ \det\begin{pmatrix}c_uc_v&s_uc_v\\c_us_v&e^{i\phi_x}s_us_v\end{pmatrix}
+ =c_us_uc_vs_v(e^{i\phi_x}-1).
+\]
+A nonzero determinant signals entanglement. For example, $u=0$ makes the
+determinant zero even if $p$ is large. The fitted value of $p$ alone therefore
+cannot tell us whether every encoded point is entangled.
+
+\newpage
+\head{03}{How the circuit defines similarity}
+The fidelity kernel compares states using the complex inner product
+\[
+ K_\theta(x,z)=|\psi_\theta(x)^\dagger\psi_\theta(z)|^2.
+\]
+The dagger means transpose and complex conjugation. The code stores states
+as rows and conjugates the second argument. This conjugates the overlap
+but leaves its squared magnitude unchanged.
+
+\sub{Expanding the overlap}
+Use primes for quantities evaluated at $z=(u',v')$. The first three
+amplitudes contribute a real number $A$. Write $B$ for the product of the
+last amplitudes before the phase gate:
+\begin{align*}
+ A&=c_uc_v c'_u c'_v+s_uc_v s'_u c'_v+c_us_v c'_u s'_v,\\
+ B&=s_us_v s'_u s'_v,\qquad \Delta=p(u'v'-uv),\\
+ K_\theta(x,z)&=|A+B e^{i\Delta}|^2=A^2+B^2+2AB\cos\Delta .
+\end{align*}
+The last term explains why changing $p$ can change similarity. It also
+shows that $p$ and $-p$ give identical kernels. If $p=0$, applying the
+cosine difference identity to each qubit yields
+\[
+ K_{a,b,0}(x,z)=\cos^2(a(u-u'))\cos^2(b(v-v')).
+\]
+Unlike a Gaussian, this similarity can rise again as distance increases.
+
+\sub{Worked example}
+Choose $a=b=1$, $x=(0,0)$ and $z=(\pi/4,\pi/4)$. Then $\psi(x)=\ket{00}$
+and the first amplitude of $\psi(z)$ is $(1/\sqrt{2})^2=1/2$. Thus
+\[
+ K(x,z)=1/4,\qquad
+ K_{\{x,z\}}=\begin{pmatrix}1&1/4\\1/4&1\end{pmatrix}.
+\]
+The eigenvalues are $1.25$ and $0.75$. Both are positive.
+
+\sub{Why this works for any training set}
+Define $\rho_i=\psi(x_i)\psi(x_i)^\dagger$. Then
+$K_{ij}=\operatorname{tr}(\rho_i\rho_j)$. For any real coefficients $d_i$,
+\[
+ d^\top Kd=\left\|\sum_i d_i\rho_i\right\|_F^2\geq0 .
+\]
+Thus the Gram matrix is positive semidefinite. The script checks that its
+smallest eigenvalue exceeds $-10^{-8}$ and that its diagonal is one.
+
+\newpage
+\head{04}{How the SVM draws a boundary}
+\sub{The soft-margin problem}
+Convert the class to a sign $s_i=2y_i-1$. For a feature map $\Phi$ with
+inner product $K$, define $f(x)=\langle w,\Phi(x)\rangle+\beta$. We use
+$\beta$ for the intercept to distinguish it from the rotation scale $b$.
+The soft-margin SVM solves
+\[
+ \min_{w,\beta,\xi}\ \tfrac12\|w\|^2+C\sum_i\xi_i
+ \quad\text{subject to}\quad s_i f(x_i)\geq1-\xi_i,\quad \xi_i\geq0 .
+\]
+A smaller weight norm widens the margin. Each slack variable pays for a
+margin violation. At optimum $\xi_i=\max(0,1-s_i f(x_i))$, the hinge loss.
+A positive example with score $0.4$ is correctly classified but costs $0.6$.
+With score $-0.4$ it costs $1.4$. With score $1.2$ it costs zero.
+
+\sub{Where the kernel enters}
+Introduce multipliers $\alpha_i,\mu_i\geq0$ for the two constraints. The
+Lagrangian is
+\[
+ \mathcal L=\tfrac12\|w\|^2+C\sum_i\xi_i+
+ \sum_i\alpha_i(1-\xi_i-s_i f(x_i))-\sum_i\mu_i\xi_i .
+\]
+Setting derivatives with respect to $w,\beta,\xi_i$ to zero gives
+$w=\sum_i\alpha_i s_i\Phi(x_i)$, $\sum_i\alpha_i s_i=0$ and
+$\alpha_i+\mu_i=C$. Substitution gives the dual problem
+\[
+ \max_{\alpha}\ \sum_i\alpha_i-\tfrac12\sum_{i,j}
+ \alpha_i\alpha_j s_i s_j K_{ij}
+ \quad\text{with}\quad 0\leq\alpha_i\leq C,\quad s^\top\alpha=0 .
+\]
+Only support vectors with $\alpha_i>0$ contribute to the resulting score
+\[
+ f(z)=\sum_i\alpha_i s_i K(x_i,z)+\beta .
+\]
+The curve $f(z)=0$ separates the classes. Training uses a $300\times300$
+matrix. Prediction needs $1{,}000\times300$ test-to-training similarities
+in the same training order.
+
+\sub{Classical comparison}
+The RBF baseline uses $K(x,z)=\exp(-\gamma\|x-z\|_2^2)$.
+Scikit-learn's default \texttt{scale} gives $\gamma=1/(2\,\mathrm{Var}(X))
+\approx0.89604$, using the variance across all training entries. The factor
+two is the number of input features.
+
+\newpage
+\head{05}{What the circuit learns}
+Both optimizers start at $\theta=(1,1,1)$ with $a,b\in[0.1,3]$ and
+$p\in[-4,4]$. These are bounded nonlinear searches. Neither method
+guarantees a global optimum.
+
+\sub{Objective A. Match pairwise labels}
+Let $T=ss^\top$. Its entries are $+1$ for matching classes and $-1$ for
+opposite classes. With $n=300$ and $\mathbf1$ the all-ones vector, define
+\[
+ H=I-\frac{\mathbf1\mathbf1^\top}{n},\qquad
+ K_c=HKH,\qquad (K_c)_{ij}=K_{ij}-\bar K_{i\cdot}-\bar K_{\cdot j}+\bar K .
+\]
+The bars denote row, column and grand means. Because the classes are
+balanced, $Hs=s$ and $HTH=T$. The Frobenius inner product sums matching
+entries, $\langle A,B\rangle_F=\sum_{ij} A_{ij}B_{ij}$. The cosine between
+the flattened matrices is therefore
+\[
+ \mathcal A(\theta)=\frac{\langle K_c,T\rangle_F}
+ {\|K_c\|_F\|T\|_F}=\frac{s^\top K_c s}{n\|K_c\|_F}.
+\]
+L-BFGS-B minimizes $-\mathcal A$ using numerical derivatives. Centering
+applies only to this objective. The final SVM receives the original kernel.
+
+\sub{Objective B. Reduce validation hinge loss}
+For each candidate $\theta$, train four SVMs. Fold $k$ uses 225 points
+to fit $f_{\theta,k}$ and the other 75 points $V_k$ to score it. Powell's
+derivative-free search minimizes
+\[
+ J(\theta)=\frac14\sum_{k=1}^4\frac1{75}\sum_{i\in V_k}
+ \max\{0,1-s_i f_{\theta,k}(x_i)\}.
+\]
+The optimizer sees these validation scores repeatedly. They guide parameter
+selection, so the independent test sample is essential for evaluation.
+
+\begin{center}
+\begin{tabular}{lrrrrr}
+\hline
+Circuit & $a$ & $b$ & $p$ & $\mathcal A$ & $J$\\ \hline
+Fixed & 1.0000 & 1.0000 & 1.0000 & 0.2644 & 0.3310\\
+Alignment & 0.2331 & 0.5602 & 3.0985 & 0.5456 & 0.3277\\
+Hinge & 1.6144 & 1.1343 & $-1.0099$ & 0.3479 & 0.1862\\ \hline
+\end{tabular}
+\end{center}
+The alignment score more than doubled, while its fold loss barely moved.
+Pairwise agreement and prediction margins measure different properties.
+These are training diagnostics, including for the alignment fit that used
+all training labels.
+
+\newpage
+\head{06}{Reading the test results}
+After parameter selection, each SVM fits all 300 training points. Accuracy
+is the fraction of test labels predicted correctly,
+$\frac1{1000}\sum_i\mathbf1\{\hat y_i=y_i\}$.
+
+\centerline{\includegraphics[width=.94\linewidth]{boundaries.png}}
+{\small\textbf{Figure 1.} Dot colors show true labels. Background colors show
+predicted labels. Rings mark mistakes. The hinge and RBF boundaries both
+follow the gap between the two arcs near the center.}
+
+\begin{center}
+\begin{tabular}{lrrr}
+\hline
+Model & Correct & Errors & Accuracy\\ \hline
+Fixed fidelity &901&99&90.1\%\\
+Alignment-trained fidelity &869&131&86.9\%\\
+Hinge-trained fidelity &960&40&96.0\%\\
+Gaussian RBF &957&43&95.7\%\\ \hline
+\end{tabular}
+\end{center}
+\sub{What can we conclude?}
+Hinge tuning gained $100(960-901)/1000=5.9$ percentage points over the
+fixed circuit. The difference from RBF was only three correct predictions.
+The experiment used one training sample, one test sample and default RBF
+settings. A fairer follow-up would tune $C$ and $\gamma$ within the same
+folds and report paired accuracy differences across independent seeds.
+This exact classical simulation establishes no quantum speedup.
+
+\sub{Reproduction and further reading}
+{\small Run \texttt{python experiment.py} to regenerate
+\texttt{results.csv} and \texttt{boundaries.png}. The table on page 5 evaluates both
+objectives at each fitted parameter vector using the training data.\par
+Cortes and Vapnik (1995), \emph{Support-vector networks}, Machine Learning 20,
+273--297. Cortes, Mohri and Rostamizadeh (2012), \emph{Algorithms for Learning
+Kernels Based on Centered Alignment}, JMLR 13, 795--828. Schuld and Killoran
+(2019), \emph{Quantum Machine Learning in Feature Hilbert Spaces}, Physical
+Review Letters 122, 040504.}
 \end{document}
