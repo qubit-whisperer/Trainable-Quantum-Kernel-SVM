@@ -1,5 +1,7 @@
 # Trainable quantum kernels on Make Moons
 
+[Open in Google Colab](https://colab.research.google.com/github/qubit-whisperer/Trainable-Quantum-Kernel-SVM/blob/main/experiment.ipynb) · [View the executed notebook](experiment.ipynb)
+
 Does learning three circuit parameters help an SVM separate two noisy crescents? With four-fold hinge-loss tuning, the classifier made 59 fewer mistakes than the fixed circuit on 1,000 test points.
 
 [Read the report](report.pdf) · [LaTeX source](report.tex) · [Fitted parameters](results.csv)
@@ -19,10 +21,11 @@ Use Python 3.12 in a fresh virtual environment. Run from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
-python experiment.py
+python -m pip install jupyterlab
+jupyter lab experiment.ipynb
 ```
 
-The script regenerates results.csv and boundaries.png. Run `pdflatex report.tex` with TeX Live to rebuild the PDF. Update the written results if you change the experiment.
+Open [experiment.ipynb](experiment.ipynb) and select **Run All Cells**. The notebook regenerates results.csv and boundaries.png. Run `pdflatex report.tex` with TeX Live to rebuild the PDF. Update the written results if you change the experiment.
 
 ## How it works
 
