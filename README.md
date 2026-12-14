@@ -1,6 +1,13 @@
 # Trainable quantum kernels on Make Moons
 
-[Open in Google Colab](https://colab.research.google.com/github/qubit-whisperer/Trainable-Quantum-Kernel-SVM/blob/main/experiment.ipynb) · [View the executed notebook](experiment.ipynb)
+| Implementation | View on GitHub | Run in Colab |
+|---|---|---|
+| 01 · NumPy amplitudes | [Notebook](01_numpy_implementation.ipynb) | [Open NumPy](https://colab.research.google.com/github/qubit-whisperer/Trainable-Quantum-Kernel-SVM/blob/main/01_numpy_implementation.ipynb) |
+| 02 · Qiskit circuit and QSVC | [Notebook](02_qiskit_implementation.ipynb) | [Open Qiskit](https://colab.research.google.com/github/qubit-whisperer/Trainable-Quantum-Kernel-SVM/blob/main/02_qiskit_implementation.ipynb) |
+
+![Two parameterized Y rotations followed by a controlled phase](circuit.png)
+
+Both notebooks run independently on a CPU. Notebook 02 uses Qiskit Statevector for training, SciPy for parameter optimization and Qiskit Machine Learning for the final fidelity kernels and QSVC predictions. It writes [Qiskit results](qiskit_results.csv) and the circuit diagram. Each kernel is checked against NumPy at the same weights.
 
 Does learning three circuit parameters help an SVM separate two noisy crescents? With four-fold hinge-loss tuning, the classifier made 59 fewer mistakes than the fixed circuit on 1,000 test points.
 
@@ -22,12 +29,12 @@ Use Python 3.12 in a fresh virtual environment. Run from the repository root.
 ```sh
 python -m pip install -r requirements.txt
 python -m pip install jupyterlab
-jupyter lab experiment.ipynb
+jupyter lab 02_qiskit_implementation.ipynb
 ```
 
-Open [experiment.ipynb](experiment.ipynb) and select **Run All Cells**. The notebook regenerates results.csv and boundaries.png. Run `pdflatex report.tex` with TeX Live to rebuild the PDF. Update the written results if you change the experiment.
+Select **Run All Cells** in either notebook. The NumPy notebook regenerates results.csv and boundaries.png. Run `pdflatex report.tex` with TeX Live to rebuild the PDF. Update the written results if you change the experiment.
 
-## How it works
+## How the NumPy reference works
 
 1. `states` computes four complex amplitudes per point with NumPy. Two rotations encode the coordinates. A controlled phase encodes their product.
 2. `kernel` squares the magnitude of each pairwise state overlap. Test points are compared only with training points.
